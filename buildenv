@@ -113,7 +113,7 @@ END
 zopen_custom_build() {
   rm -rf dist; mkdir -p dist
   PL_PORT_DIR="${MYDIR}"
-  python "${PL_PORT_DIR}/patches/wheel_builder.py" polars/_polars_runtime_64/_polars_runtime.abi3.so polars dist "polars-${POLARS_VERSION}" "cp312" || {
+  ${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12} "${PL_PORT_DIR}/patches/wheel_builder.py" polars/_polars_runtime_64/_polars_runtime.abi3.so polars dist "polars-${POLARS_VERSION}" "cp312" || {
     printError "wheel assembly failed"
     return 1
   }
