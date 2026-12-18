@@ -79,9 +79,15 @@ PYEOF
 }
 
 zopen_check() {
-  PL_PORT_DIR="${PWD}"
+  # cwd may be either the port root or the polars/ source dir (which contains
+  # selectors.py that would shadow the stdlib module) — normalize to the port root.
+  case "${PWD}" in
+    */polars) PL_PORT_DIR=$(dirname "${PWD}") ;;
+    *) PL_PORT_DIR="${PWD}" ;;
+  esac
+  cd "${PL_PORT_DIR}"
   (PYTHONPATH="${PL_PORT_DIR}/polars:${NUMPY_HOME}/lib/python:${PYTHONPATH}" \
-    LIBPATH="${PL_PORT_DIR}/polars/_polars_runtime_64:${NUMPY_HOME}/lib:${ZOSLIB_HOME}/lib:${LZ4_HOME}/lib:${LZ4_HOME}/lib:${ZSTD_HOME}/lib:${LIBPATH}" \
+    LIBPATH="${PL_PORT_DIR}/polars/_polars_runtime_64:${NUMPY_HOME}/lib:${ZOSLIB_HOME}/lib:${LZ4_HOME}/lib:${ZSTD_HOME}/lib:${LIBPATH}" \
     ${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12} "${PL_PORT_DIR}/patches/smoke_test.py") || return 1
   return 0
 }
