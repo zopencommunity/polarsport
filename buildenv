@@ -70,7 +70,7 @@ py-modules = []
 PYEOF
     chtag -tc ISO8859-1 pyproject.toml 2>/dev/null
   fi
-  if [ -f "polars/_polars_runtime_64/_polars_runtime.abi3.so" ]; then
+  if [ -f "_polars_runtime_64/_polars_runtime.abi3.so" ]; then
     echo "[INFO] Pre-built polars already present"
     return 0
   fi
@@ -87,7 +87,7 @@ zopen_check() {
   esac
   cd "${PL_PORT_DIR}"
   (PYTHONPATH="${PL_PORT_DIR}:${NUMPY_HOME}/lib/python:${PYTHONPATH}" \
-    LIBPATH="${PL_PORT_DIR}/polars/_polars_runtime_64:${NUMPY_HOME}/lib:${ZOSLIB_HOME}/lib:${LZ4_HOME}/lib:${ZSTD_HOME}/lib:${LIBPATH}" \
+    LIBPATH="${PL_PORT_DIR}/_polars_runtime_64:${NUMPY_HOME}/lib:${ZOSLIB_HOME}/lib:${LZ4_HOME}/lib:${ZSTD_HOME}/lib:${LIBPATH}" \
     ${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12} "${PL_PORT_DIR}/patches/smoke_test.py") || return 1
   return 0
 }
@@ -119,7 +119,7 @@ zopen_custom_build() {
   PL_PORT_DIR="${PWD}"
   rm -rf "${PL_PORT_DIR}/dist"; mkdir -p "${PL_PORT_DIR}/dist"
   cd "${PL_PORT_DIR}"
-  ${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12} "${PL_PORT_DIR}/patches/wheel_builder.py" polars/_polars_runtime_64/_polars_runtime.abi3.so polars "${PL_PORT_DIR}/dist" "polars-${POLARS_VERSION}" "cp312" || {
+  ${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12} "${PL_PORT_DIR}/patches/wheel_builder.py" _polars_runtime_64/_polars_runtime.abi3.so . "${PL_PORT_DIR}/dist" "polars-${POLARS_VERSION}" "cp312" || {
     printError "wheel assembly failed"
     return 1
   }
@@ -128,14 +128,13 @@ zopen_custom_build() {
 
 zopen_install_all() {
   PL_PORT_DIR="${PWD}"
-  mkdir -p "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64" "${ZOPEN_INSTALL_DIR}/bin"
-  cp -r "${PL_PORT_DIR}/polars/." "${ZOPEN_INSTALL_DIR}/lib/python/polars/"
-  mkdir -p "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64"
-  cp "${PL_PORT_DIR}/polars/_polars_runtime_64/"* "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64/" 2>/dev/null
-  chmod 755 "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64/_polars_runtime.abi3.so" 2>/dev/null
+  mkdir -p "${ZOPEN_INSTALL_DIR}/lib/python" "${ZOPEN_INSTALL_DIR}/bin"
+  cp -r "${PL_PORT_DIR}/polars" "${ZOPEN_INSTALL_DIR}/lib/python/polars"
+  cp -r "${PL_PORT_DIR}/_polars_runtime_64" "${ZOPEN_INSTALL_DIR}/lib/python/_polars_runtime_64"
+  chmod 755 "${ZOPEN_INSTALL_DIR}/lib/python/_polars_runtime_64/_polars_runtime.abi3.so" 2>/dev/null
   cat > "${ZOPEN_INSTALL_DIR}/bin/polars-env.sh" <<ENVEOF
 export PL_HOME="\$(dirname \$(dirname \$(readlink -f \$0))"
-export LIBPATH="\${PL_HOME}/lib/python/polars/_polars_runtime_64:\${NUMPY_HOME}/lib:\${LZ4_HOME}/lib:\${ZSTD_HOME}/lib:\${LIBPATH}"
+export LIBPATH="\${PL_HOME}/lib/python/_polars_runtime_64:\${NUMPY_HOME}/lib:\${LZ4_HOME}/lib:\${ZSTD_HOME}/lib:\${LIBPATH}"
 export PYTHONPATH="\${PL_HOME}/lib/python:\${PYTHONPATH}"
 ENVEOF
   chmod 755 "${ZOPEN_INSTALL_DIR}/bin/polars-env.sh"

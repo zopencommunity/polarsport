@@ -10,13 +10,14 @@ if not plat:
     plat = "os390_29_00_8561"
 so = Path(so_path).read_bytes()
 entries = {}
-pkg = Path(pkg_src)
-if pkg.is_dir():
-    for p in sorted(pkg.rglob("*")):
-        if not p.is_file() or "__pycache__" in p.parts:
-            continue
-        rel = p.relative_to(pkg).as_posix()
-        entries["polars/" + rel] = p.read_bytes()
+root = Path(pkg_src)
+for sub in ("polars", "_polars_runtime_64"):
+    pkg = root / sub
+    if pkg.is_dir():
+        for p in sorted(pkg.rglob("*")):
+            if not p.is_file() or "__pycache__" in p.parts:
+                continue
+            entries[p.relative_to(root).as_posix()] = p.read_bytes()
 
 NL = chr(10)
 metadata = NL.join([
