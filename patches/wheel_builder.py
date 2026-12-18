@@ -16,8 +16,8 @@ if pkg.is_dir():
         if not p.is_file() or "__pycache__" in p.parts:
             continue
         rel = p.relative_to(pkg).as_posix()
-        entries["safetensors/" + rel] = p.read_bytes()
-entries["polars/_polars_runtime_64/_polars_runtime.abi3.so"] = so
+        entries["polars/" + rel] = p.read_bytes()
+
 NL = chr(10)
 metadata = NL.join([
     "Metadata-Version: 2.1",

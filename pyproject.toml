@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polars"
+version = "2.2.0"
+description = "Blazingly fast DataFrame library"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+py-modules = []
