@@ -1,0 +1,9 @@
+{
+  "product": "polars",
+  "version": "2.2.0",
+  "description": "Blazingly fast DataFrame library",
+  "product_category": "library",
+  "repository": "https://github.com/zopencommunity/polarsport",
+  "language": ["rust", "python"],
+  "tags": ["dataframe", "data-science", "ml", "pandas-alternative"]
+}

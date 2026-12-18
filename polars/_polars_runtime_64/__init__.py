@@ -1,0 +1,2 @@
+BUILD_FEATURE_FLAGS = ""
+__all__ = ["BUILD_FEATURE_FLAGS"]

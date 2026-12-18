@@ -1,0 +1,137 @@
+# bump: polars-version /POLARS_VERSION="(.*)"/ https://github.com/pola-rs/polars.git|*
+POLARS_VERSION="2.2.0"
+
+###
+### Build control file for the polars port
+###
+### PYO3 RUST EXTENSION PORT: Polars 2.2.0 — the Rust DataFrame
+### library. Cross-compiled on LoP, linked on z/OS with the C ctor
+### bridge for inventory-based pymethods registration.
+###
+### z/OS notes:
+### - Eager DataFrame API: fully functional (create, filter, group_by,
+###   expressions, numpy interop, to_dicts, etc.)
+### - Lazy API: non-IO operations work (filter, select, with_columns
+###   on in-memory frames). File I/O (read_csv, read_parquet,
+###   write_csv, write_parquet, sink) requires the async streaming
+###   engine (tokio-net not available on z/OS) — a documented limitation.
+###
+
+export ZOPEN_PROJECT_NAME="polars"
+export ZOPEN_BUILD_LINE="STABLE"
+export ZOPEN_STABLE_TYPE="LOCAL"
+export ZOPEN_STABLE_DEPS="check_python coreutils numpy zoslib lz4 zstd brotli"
+export ZOPEN_DEV_TYPE="LOCAL"
+export ZOPEN_DEV_DEPS="check_python coreutils numpy zoslib lz4 zstd brotli"
+export ZOPEN_CATEGORIES="development library"
+export ZOPEN_RUNTIME_DEPS="check_python numpy"
+
+export ZOPEN_MAKE="zopen_custom_build"
+export ZOPEN_CHECK="zopen_check"
+export ZOPEN_INSTALL="zopen_install_all"
+export ZOPEN_COMP=skip
+export ZOPEN_BOOTSTRAP="skip"
+export ZOPEN_CONFIGURE="skip"
+
+export ZOPEN_PYTHON_VERSIONS="${ZOPEN_PYTHON_VERSIONS:-3.12}"
+export ZOPEN_PYTHON_3_12="${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12}"
+
+if [ -z "${ZOPEN_LOP_LIB}" ]; then
+  if [ -f "${MYDIR}/zopen-lop-lib" ]; then
+    ZOPEN_LOP_LIB="${MYDIR}/zopen-lop-lib"
+  else
+    printError "zopen-lop-lib not found (set ZOPEN_LOP_LIB)"
+    return 4
+  fi
+fi
+. "${ZOPEN_LOP_LIB}"
+
+ZOPEN_LOP_SUPPORT_DIR="${ZOPEN_LOP_SUPPORT_DIR:-$(dirname "${ZOPEN_LOP_LIB}")/lop-support}"
+
+zopen_get_version() {
+  echo "${POLARS_VERSION}"
+}
+
+zopen_init() {
+  if [ ! -f "pyproject.toml" ]; then
+    cat > pyproject.toml << 'PYEOF'
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polars"
+version = "2.2.0"
+description = "Blazingly fast DataFrame library"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+py-modules = []
+PYEOF
+    chtag -tc ISO8859-1 pyproject.toml 2>/dev/null
+  fi
+  if [ -f "polars/_polars_runtime_64/_polars_runtime.abi3.so" ]; then
+    echo "[INFO] Pre-built polars already present"
+    return 0
+  fi
+  printError "Binary not found. See patches/README.md for the build pipeline."
+  return 4
+}
+
+zopen_check() {
+  PL_PORT_DIR="${MYDIR}"
+  (cd "${PL_PORT_DIR}/polars" && \
+    PYTHONPATH="${PL_PORT_DIR}/polars:${NUMPY_HOME}/lib/python:${PYTHONPATH}" \
+    LIBPATH="${PL_PORT_DIR}/polars/_polars_runtime_64:${NUMPY_HOME}/lib:${ZOSLIB_HOME}/lib:${LZ4_HOME}/lib:${ZSTD_HOME}/lib:${LIBPATH}" \
+    ${ZOPEN_PYTHON_3_12:-/usr/lpp/IBM/cyp/v3r12/pyz/bin/python3.12} "${PL_PORT_DIR}/patches/smoke_test.py") || return 1
+  return 0
+}
+
+zopen_check_results() {
+  dir="$1"
+  pfx="$2"
+  chk="$1/$2_check.log"
+  passed=$(grep -c "SMOKE_TOTAL=1 ok" "${chk}" 2>/dev/null); passed=${passed:-0}
+  runs=$(grep -c "SMOKE_TOTAL=" "${chk}" 2>/dev/null); runs=${runs:-0}
+  interpreters=$(grep -c "Running tests with Python" "${chk}" 2>/dev/null); interpreters=${interpreters:-0}
+  failures=$((runs - passed))
+  [ "${runs}" -lt "${interpreters}" ] && failures=$((failures + interpreters - runs))
+  echo "actualFailures:${failures}"
+  echo "totalTests:${runs}"
+  echo "expectedFailures:0"
+  echo "expectedTotalTests:1"
+}
+
+zopen_append_to_env() {
+  cat <<END
+if [ ! -z "\$ZOPEN_IN_ZOPEN_BUILD" ]; then
+  export ZOPEN_EXTRA_CFLAGS="\${ZOPEN_CFLAGS} -I\${PWD}/include"
+fi
+END
+}
+
+zopen_custom_build() {
+  rm -rf dist; mkdir -p dist
+  PL_PORT_DIR="${MYDIR}"
+  python "${PL_PORT_DIR}/patches/wheel_builder.py" polars/_polars_runtime_64/_polars_runtime.abi3.so polars dist "polars-${POLARS_VERSION}" "cp312" || {
+    printError "wheel assembly failed"
+    return 1
+  }
+  return 0
+}
+
+zopen_install_all() {
+  PL_PORT_DIR="${MYDIR}"
+  mkdir -p "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64" "${ZOPEN_INSTALL_DIR}/bin"
+  cp -r polars/* "${ZOPEN_INSTALL_DIR}/lib/python/polars/"
+  mkdir -p "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64"
+  cp polars/_polars_runtime_64/* "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64/" 2>/dev/null
+  chmod 755 "${ZOPEN_INSTALL_DIR}/lib/python/polars/_polars_runtime_64/_polars_runtime.abi3.so" 2>/dev/null
+  cat > "${ZOPEN_INSTALL_DIR}/bin/polars-env.sh" <<ENVEOF
+export PL_HOME="\$(dirname \$(dirname \$(readlink -f \$0))"
+export LIBPATH="\${PL_HOME}/lib/python/polars/_polars_runtime_64:\${NUMPY_HOME}/lib:\${LZ4_HOME}/lib:\${ZSTD_HOME}/lib:\${LIBPATH}"
+export PYTHONPATH="\${PL_HOME}/lib/python:\${PYTHONPATH}"
+ENVEOF
+  chmod 755 "${ZOPEN_INSTALL_DIR}/bin/polars-env.sh"
+  return 0
+}
